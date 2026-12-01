@@ -50,29 +50,18 @@ test('custom footer renders safe HTML and project attribution while removing exe
   ).toBeTruthy()
 })
 
-test('the deployed source link downloads the exact build revision from the fork', () => {
-  const revision = '0123456789abcdef0123456789abcdef01234567'
-  vi.stubEnv('VITE_SOURCE_COMMIT', revision)
-
-  render(<Footer />)
-
-  expect(
-    screen
-      .getByRole('link', { name: 'Download deployed source' })
-      .getAttribute('href')
-  ).toBe(
-    `https://github.com/WhiteCloudOL/new-api-meowyun/archive/${revision}.zip`
-  )
-})
-
-test('a build without a valid revision links to the fork without offering an exact download', () => {
-  vi.stubEnv('VITE_SOURCE_COMMIT', 'main')
+test('project attribution offers the two repositories even when a deployment revision is available', () => {
+  vi.stubEnv('VITE_SOURCE_COMMIT', '0123456789abcdef0123456789abcdef01234567')
 
   render(<Footer />)
 
   expect(
     screen.queryByRole('link', { name: 'Download deployed source' })
   ).toBeNull()
+  expect(screen.getByRole('link', { name: 'New API' })).toHaveAttribute(
+    'href',
+    'https://github.com/QuantumNous/new-api'
+  )
   expect(
     screen.getByRole('link', { name: 'Open Source' }).getAttribute('href')
   ).toBe('https://github.com/WhiteCloudOL/new-api-meowyun')

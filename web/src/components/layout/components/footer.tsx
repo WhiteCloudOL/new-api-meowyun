@@ -119,7 +119,6 @@ function LegalLinks(props: { leadingSeparator?: boolean }) {
 
 function ProjectAttribution() {
   const { t } = useTranslation()
-  const revision = import.meta.env.VITE_SOURCE_COMMIT
   return (
     <div className='text-muted-foreground text-center text-xs sm:text-right'>
       <p lang='en'>Copyright (c) QuantumNous and contributors.</p>
@@ -141,16 +140,6 @@ function ProjectAttribution() {
         >
           {t('Open Source')}
         </a>
-        {revision && /^[0-9a-f]{40}$/.test(revision) && (
-          <a
-            href={`${FORK_REPOSITORY_URL}/archive/${revision}.zip`}
-            target='_blank'
-            rel='noopener noreferrer'
-            className='hover:text-foreground underline underline-offset-2'
-          >
-            {t('Download deployed source')}
-          </a>
-        )}
       </div>
     </div>
   )

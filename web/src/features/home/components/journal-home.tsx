@@ -38,6 +38,7 @@ import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import { usePricingData } from '@/features/pricing/hooks/use-pricing-data'
 import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
@@ -67,10 +68,13 @@ function highlightExample(command: string) {
 export function JournalHome({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { t } = useTranslation()
   const { status, hasServerResponse } = useStatus()
+  const { items: apiAddresses } = useApiInfo()
   const [language, setLanguage] = useState('cURL')
   const nav = parseHeaderNavModulesFromStatus(status)
   const address = String(
-    status?.server_address || window.location.origin
+    apiAddresses[0]?.url?.trim() ||
+      status?.server_address ||
+      window.location.origin
   ).replace(/\/+$/, '')
   const base = address.endsWith('/v1') ? address : `${address}/v1`
   const canReadPrices =
