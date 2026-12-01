@@ -39,6 +39,7 @@ jobs:
             go.sum
             relaykit/go.sum
             tokenkit/go.sum
+            pluginkit/go.sum
 
       - name: Create frontend embed placeholder
         run: |
@@ -56,6 +57,10 @@ jobs:
         working-directory: tokenkit
         run: go vet ./...
 
+      - name: Vet pluginkit independently
+        working-directory: pluginkit
+        run: go vet ./...
+
       - name: Build root module
         run: go build ./...
 
@@ -70,7 +75,11 @@ jobs:
       - name: Check reachable Go vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
-      - name: Test root, relaykit, and tokenkit modules
+      - name: Build pluginkit independently
+        working-directory: pluginkit
+        run: go build ./...
+
+      - name: Test root, relaykit, tokenkit, and pluginkit modules
         run: make test
 
   frontend:

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -264,41 +265,43 @@ func SendPasswordResetEmail(c *gin.Context) {
 		return
 	}
 	requestLanguage := i18n.StatedLang(c)
-	gopool.Go(func() {
-		if user, err := model.GetUniqueUserByEmail(email); err == nil {
-			code := common.GenerateVerificationCode(0)
-			if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
-				common.SysError(common.LogText("verification code storage failed"))
-				return
-			}
-			link := system_setting.ServerAddress + "/user/reset#" + url.Values{"email": {email}, "token": {code}}.Encode()
-			lang := user.GetSetting().Language
-			if lang == "" {
-				lang = requestLanguage
-			}
-			systemName := map[string]any{"SystemName": common.SystemName}
-			linkParams := map[string]any{"Link": link}
-			subject := i18n.Translate(lang, i18n.MsgEmailPasswordResetSubject, systemName)
-			content := fmt.Sprintf("<p>%s</p>"+
-				"<p>%s</p>"+
-				"<p>%s </p>"+
-				"<p>%s</p>",
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetGreeting, systemName),
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetLink, linkParams),
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetLinkFallback, linkParams),
-				i18n.Translate(lang, i18n.MsgEmailPasswordResetValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
-			err := common.SendEmail(subject, email, content)
-			if err != nil {
-				common.SysError(common.LogText("verification email delivery failed"))
-			}
-		} else if err != nil && !errors.Is(err, model.ErrEmailNotFound) {
-			common.SysError(common.LogText("password reset account lookup failed"))
-		}
-	})
+	gopool.Go(func() { sendPasswordResetEmail(email, requestLanguage) })
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
 	})
+}
+
+func sendPasswordResetEmail(email, requestLanguage string) {
+	if user, err := model.GetUniqueUserByEmail(email); err == nil {
+		code := common.GenerateVerificationCode(0)
+		if err := common.RegisterVerificationCodeWithKey(email, code, common.PasswordResetPurpose); err != nil {
+			common.SysError(common.LogText("verification code storage failed"))
+			return
+		}
+		link := system_setting.ServerAddress + "/user/reset#" + url.Values{"email": {email}, "token": {code}}.Encode()
+		lang := user.GetSetting().Language
+		if lang == "" {
+			lang = requestLanguage
+		}
+		systemName := map[string]any{"SystemName": common.SystemName}
+		linkParams := map[string]any{"Link": link}
+		subject := i18n.Translate(lang, i18n.MsgEmailPasswordResetSubject, systemName)
+		content := fmt.Sprintf("<p>%s</p>"+
+			"<p>%s</p>"+
+			"<p>%s </p>"+
+			"<p>%s</p>",
+			i18n.Translate(lang, i18n.MsgEmailPasswordResetGreeting, systemName),
+			i18n.Translate(lang, i18n.MsgEmailPasswordResetLink, linkParams),
+			i18n.Translate(lang, i18n.MsgEmailPasswordResetLinkFallback, linkParams),
+			i18n.Translate(lang, i18n.MsgEmailPasswordResetValidity, map[string]any{"Minutes": common.VerificationValidMinutes}))
+		if err := common.SendEmail(subject, strings.TrimSpace(user.Email), content); err != nil {
+			common.DiscardVerificationCodeWithKey(email, code, common.PasswordResetPurpose)
+			common.SysError(common.LogText("verification email delivery failed"))
+		}
+	} else if err != nil && !errors.Is(err, model.ErrEmailNotFound) {
+		common.SysError(common.LogText("password reset account lookup failed"))
+	}
 }
 
 type PasswordResetRequest struct {

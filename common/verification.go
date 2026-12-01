@@ -69,16 +69,21 @@ func RegisterVerificationCodeWithKey(key string, code string, purpose string) er
 }
 
 func VerifyCodeWithKey(key string, code string, purpose string) bool {
-	return verifyCodeWithKey(key, code, purpose, false)
+	return verifyCodeWithKey(key, code, purpose, false, true)
 }
 
 // ConsumeVerificationCodeWithKey atomically claims a valid code so concurrent
 // registration/reset requests cannot reuse the same authorization.
 func ConsumeVerificationCodeWithKey(key string, code string, purpose string) bool {
-	return verifyCodeWithKey(key, code, purpose, true)
+	return verifyCodeWithKey(key, code, purpose, true, true)
 }
 
-func verifyCodeWithKey(key, code, purpose string, consume bool) bool {
+// DiscardVerificationCodeWithKey revokes an undelivered code without penalizing a replacement.
+func DiscardVerificationCodeWithKey(key, code, purpose string) {
+	verifyCodeWithKey(key, code, purpose, true, false)
+}
+
+func verifyCodeWithKey(key, code, purpose string, consume, countFailure bool) bool {
 	if strings.TrimSpace(key) == "" || code == "" {
 		return false
 	}
@@ -94,17 +99,22 @@ func verifyCodeWithKey(key, code, purpose string, consume bool) bool {
 		if consume {
 			consumeFlag = 1
 		}
+		countFailureFlag := 0
+		if countFailure {
+			countFailureFlag = 1
+		}
 		result, err := RDB.Eval(ctx, `
 local expected = redis.call('GET', KEYS[1])
 if not expected then return 0 end
 if expected ~= ARGV[1] then
+  if ARGV[4] == '0' then return 0 end
   local attempts = redis.call('INCR', KEYS[2])
   if attempts == 1 then redis.call('EXPIRE', KEYS[2], ARGV[2]) end
   if attempts >= 10 then redis.call('DEL', KEYS[1], KEYS[2]) end
   return 0
 end
 if ARGV[3] == '1' then redis.call('DEL', KEYS[1], KEYS[2]) end
-return 1`, []string{storageKey, storageKey + ":attempts"}, digest, VerificationValidMinutes*60, consumeFlag).Int()
+return 1`, []string{storageKey, storageKey + ":attempts"}, digest, VerificationValidMinutes*60, consumeFlag, countFailureFlag).Int()
 		return err == nil && result == 1
 	}
 	verificationMutex.Lock()
@@ -116,6 +126,9 @@ return 1`, []string{storageKey, storageKey + ":attempts"}, digest, VerificationV
 		return false
 	}
 	if subtle.ConstantTimeCompare([]byte(digest), []byte(value.code)) != 1 {
+		if !countFailure {
+			return false
+		}
 		value.attempts++
 		if value.attempts >= 10 {
 			delete(verificationMap, storageKey)

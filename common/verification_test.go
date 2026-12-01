@@ -64,6 +64,9 @@ func TestVerificationCodesAreBoundedExpiringAndSingleUse(t *testing.T) {
 			}
 			assert.False(t, VerifyCodeWithKey("person@example.test", "123456", PasswordResetPurpose))
 			require.NoError(t, RegisterVerificationCodeWithKey("person@example.test", "new-code", PasswordResetPurpose))
+			for range 10 {
+				DiscardVerificationCodeWithKey("person@example.test", "123456", PasswordResetPurpose)
+			}
 			assert.True(t, VerifyCodeWithKey(" PERSON@example.test ", "new-code", PasswordResetPurpose))
 			if useRedis {
 				server.FastForward(time.Duration(VerificationValidMinutes+1) * time.Minute)
