@@ -59,6 +59,7 @@ func TestUpstreamPrivacyVoiceLibraryError(t *testing.T) {
 		setting.HideUpstreamInfo = hidden
 		engine := gin.New()
 		engine.GET("/v1/voices/:voice_id", func(c *gin.Context) {
+			common.SetContextKey(c, constant.ContextKeyUserId, 7)
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL+"/v1")
 			common.SetContextKey(c, constant.ContextKeyChannelKey, "test-key")
 			c.Set("task_plugin_key", "breeze-tts")
