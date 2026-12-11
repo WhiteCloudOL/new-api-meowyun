@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relay/channel/openrouter"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
@@ -20,6 +21,47 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 )
+
+type chatCompletionStreamID struct {
+	clientID   string
+	upstreamID string
+}
+
+func (s *chatCompletionStreamID) normalize(c *gin.Context, data string) string {
+	if !ojson.Get(data, "choices").IsArray() || ojson.Get(data, "error").Type != ojson.Null {
+		return data
+	}
+	id := ojson.Get(data, "id")
+	if id.Type != ojson.String && id.Type != ojson.Null {
+		return data
+	}
+	upstreamID := id.Str
+	if strings.TrimSpace(upstreamID) == "" {
+		upstreamID = ""
+	}
+	if s.clientID == "" {
+		s.clientID = upstreamID
+		if s.clientID == "" {
+			s.clientID = helper.GetResponseID(c)
+		}
+	}
+	if s.upstreamID == "" {
+		s.upstreamID = upstreamID
+	}
+	// Keep the first emitted ID stable, and leave any real upstream ID change visible.
+	if upstreamID == s.clientID || (upstreamID != "" && upstreamID != s.upstreamID) {
+		return data
+	}
+	encodedID, err := common.Marshal(s.clientID)
+	if err != nil {
+		return data
+	}
+	patched, err := ojson.SetRawBytes(common.StringToByteSlice(data), "id", encodedID)
+	if err != nil {
+		return data
+	}
+	return string(patched)
+}
 
 func sendStreamData(c *gin.Context, info *relaycommon.RelayInfo, data string, forceFormat bool, thinkToContent bool) error {
 	if data == "" {
@@ -119,6 +161,8 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	var toolCount int
 	var usage = &dto.Usage{}
 	var lastStreamData string
+	var streamID chatCompletionStreamID
+	normalizeChunkID := info.RelayFormat == types.RelayFormatOpenAI && info.RelayMode == relayconstant.RelayModeChatCompletions
 	var secondLastStreamData string // 保留倒数第二个stream data；部分兼容网关把完整usage放在倒数第二个事件
 	seenStreamToolCalls := make(map[string]struct{})
 	var streamFunctionCallNames []string
@@ -136,6 +180,9 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 			}
 
 			lastStreamData = data
+			if normalizeChunkID {
+				lastStreamData = streamID.normalize(c, data)
+			}
 			observeStreamChoices(info, data, seenStreamToolCalls, &streamFunctionCallNames)
 			if err := processTokenData(info, data, &responseTextBuilder, &toolCount); err != nil {
 				logger.LogError(c, common.LogText("error processing stream token data: %s", err.Error()))

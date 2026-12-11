@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MoeForge/moego/ojson"
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -200,4 +202,85 @@ func TestOaiStreamHandler_ZeroOutputDoesNotSetFirstResponseTime(t *testing.T) {
 	require.NotNil(t, usage)
 	assert.Equal(t, 0, usage.CompletionTokens)
 	assert.False(t, info.HasSendResponse())
+}
+
+func TestOaiStreamHandler_ChatCompletionChunkIDs(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
+
+	tests := []struct {
+		name      string
+		startID   string
+		contentID string
+		finishID  string
+		wantIDs   []string
+	}{
+		{
+			name:      "continuation and usage inherit the upstream completion id",
+			startID:   `"chatcmpl-upstream"`,
+			contentID: `""`,
+			finishID:  `null`,
+			wantIDs:   []string{"chatcmpl-upstream", "chatcmpl-upstream", "chatcmpl-upstream", "chatcmpl-upstream"},
+		},
+		{
+			name:      "missing initial id uses the gateway id throughout",
+			startID:   `""`,
+			contentID: `"chatcmpl-late"`,
+			finishID:  `"chatcmpl-late"`,
+			wantIDs:   []string{"chatcmpl-fixture", "chatcmpl-fixture", "chatcmpl-fixture", "chatcmpl-fixture"},
+		},
+		{
+			name:      "conflicting nonempty upstream id stays visible",
+			startID:   `"chatcmpl-upstream"`,
+			contentID: `"chatcmpl-different"`,
+			finishID:  `"chatcmpl-upstream"`,
+			wantIDs:   []string{"chatcmpl-upstream", "chatcmpl-different", "chatcmpl-upstream", "chatcmpl-upstream"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body := strings.Join([]string{
+				fmt.Sprintf(`data: {"id":%s,"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant"}}]}`, tt.startID),
+				fmt.Sprintf(`data: {"id":%s,"choices":[{"index":0,"delta":{"content":"Hello"}}],"vendor_meta":{"trace":"fixture"}}`, tt.contentID),
+				fmt.Sprintf(`data: {"id":%s,"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`, tt.finishID),
+				`data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":1,"total_tokens":6}}`,
+				`data: [DONE]`,
+				"",
+			}, "\n\n")
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+			c.Set(common.RequestIdKey, "fixture")
+			stream := true
+			info, err := relaycommon.GenRelayInfo(c, types.RelayFormatOpenAI, &dto.GeneralOpenAIRequest{
+				Model: "deepseek-v4.1-flash", Stream: &stream,
+			}, nil)
+			require.NoError(t, err)
+			info.ChannelMeta = &relaycommon.ChannelMeta{UpstreamModelName: "deepseek-v4.1-flash"}
+			info.DisablePing = true
+			info.ShouldIncludeUsage = true
+
+			usage, apiErr := OaiStreamHandler(c, info, &http.Response{Body: io.NopCloser(strings.NewReader(body))})
+			require.Nil(t, apiErr)
+			require.NotNil(t, usage)
+			assert.Equal(t, 6, usage.TotalTokens)
+
+			var chunks []string
+			for line := range strings.SplitSeq(recorder.Body.String(), "\n") {
+				if payload, ok := strings.CutPrefix(line, "data: "); ok {
+					chunks = append(chunks, payload)
+				}
+			}
+			require.Len(t, chunks, 5)
+			for i, want := range tt.wantIDs {
+				assert.Equal(t, want, ojson.Get(chunks[i], "id").Str, "chunk %d", i+1)
+			}
+			assert.Equal(t, "Hello", ojson.Get(chunks[1], "choices.0.delta.content").Str)
+			assert.Equal(t, "fixture", ojson.Get(chunks[1], "vendor_meta.trace").Str)
+			assert.Equal(t, "stop", ojson.Get(chunks[2], "choices.0.finish_reason").Str)
+			assert.EqualValues(t, 6, ojson.Get(chunks[3], "usage.total_tokens").Int())
+			assert.Equal(t, "[DONE]", chunks[4])
+		})
+	}
 }
