@@ -161,7 +161,7 @@ func TestUpstreamPrivacyNativeErrorFrames(t *testing.T) {
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
 	ctx.Request.Header.Set("Accept-Language", "en")
-	writeRelayStreamError(ctx, types.RelayFormatOpenAI, types.NewError(errors.New("input is required"), types.ErrorCodeInvalidRequest))
+	helper.StreamErrorData(ctx, types.RelayFormatOpenAI, types.NewError(errors.New("input is required"), types.ErrorCodeInvalidRequest))
 	assert.Contains(t, recorder.Body.String(), "input is required")
 }
 
