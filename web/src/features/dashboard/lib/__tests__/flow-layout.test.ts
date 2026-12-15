@@ -30,9 +30,9 @@ const freeSpeech: FlowQuotaDataItem[] = [
     token_id: 11,
     token_name: 'AstrBot',
     use_group: 'default',
-    model_name: 'breeze-tts-2',
+    model_name: 'tts-1-hd',
     channel_id: 22,
-    channel_name: 'BreezeTTS',
+    channel_name: 'Speech',
     quota: 0,
     token_used: 0,
     count: 3,
@@ -44,9 +44,9 @@ const freeSpeech: FlowQuotaDataItem[] = [
     token_id: 22,
     token_name: 'DSH',
     use_group: 'default',
-    model_name: 'breeze-tts',
+    model_name: 'tts-1',
     channel_id: 22,
-    channel_name: 'BreezeTTS',
+    channel_name: 'Speech',
     quota: 0,
     token_used: 0,
     count: 2,
@@ -75,7 +75,7 @@ describe('flow layout for free requests', () => {
     ['quota', true],
     ['tokens', true],
   ] as [FlowMetric, boolean][])(
-    '%s with paid traffic=%s keeps users, tokens and one Breeze channel in their columns',
+    '%s with paid traffic=%s keeps users, tokens and one speech channel in their columns',
     (metric, includePaid) => {
       const rows = includePaid ? [...freeSpeech, paidChat] : freeSpeech
       const graph = buildDashboardFlowData(rows, metric, { role: 'root' })
@@ -127,7 +127,7 @@ describe('flow layout for free requests', () => {
         (node: { key: string }) => node.key === 'channel:22'
       )
       expect(speech).toMatchObject({
-        name: 'BreezeTTS',
+        name: 'Speech',
         quota: 0,
         tokens: 0,
         requests: 5,

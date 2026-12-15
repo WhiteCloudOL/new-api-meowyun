@@ -948,7 +948,6 @@ export const STATIC_I18N_KEYS = [
   'DashScope native API',
   'Asynchronous image jobs',
   'Native speech synthesis',
-  'BreezeTTS native form',
   'DeepSeek web tools',
   'Troubleshooting',
 ] as const

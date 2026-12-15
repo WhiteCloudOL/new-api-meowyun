@@ -30,9 +30,10 @@ import (
 )
 
 const (
-	maxPluginAudioResponseBytes = 2 << 20
-	defaultPluginAudioBytes     = 32 << 20
-	maxPluginAudioBytes         = 64 << 20
+	maxPluginAudioResponseBytes  = 2 << 20
+	maxPluginReferenceAudioBytes = 10 << 20
+	defaultPluginAudioBytes      = 32 << 20
+	maxPluginAudioBytes          = 64 << 20
 )
 
 type audioRequestDescriptor struct {
@@ -99,12 +100,7 @@ func (a *AudioAdaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error
 		return "", fmt.Errorf("plugin audio request was not built")
 	}
 	target := a.request.URL
-	allowedHosts := a.plugin.Meta.AllowedHosts
-	if a.plugin.Meta.Key == relaycommon.BreezePluginKey {
-		target = relaycommon.BreezeScopedURL(info.ChannelBaseUrl, info.UserId, "/v1/audio/speech")
-		allowedHosts = nil
-	}
-	if err := pluginruntime.ValidateRequestURL(target, info.ChannelBaseUrl, allowedHosts); err != nil {
+	if err := pluginruntime.ValidateRequestURL(target, info.ChannelBaseUrl, a.plugin.Meta.AllowedHosts); err != nil {
 		return "", err
 	}
 	if method := strings.ToUpper(strings.TrimSpace(a.request.Method)); method != "" && method != http.MethodPost && !(a.socket && method == http.MethodGet) {
@@ -155,15 +151,7 @@ func (a *AudioAdaptor) SetupRequestHeader(c *gin.Context, headers *http.Header, 
 	return nil
 }
 
-func (a *AudioAdaptor) SignUpstreamRequest(_ *gin.Context, info *relaycommon.RelayInfo, _ string, _ *url.URL, headers http.Header) error {
-	if a.plugin.Meta.Key == relaycommon.BreezePluginKey {
-		// Restore the gateway credential after any channel header overrides.
-		headers.Set("Authorization", "Bearer "+info.ApiKey)
-	}
-	return nil
-}
-
-func (a *AudioAdaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInfo, audioRequest dto.AudioRequest) (io.Reader, error) {
+func (a *AudioAdaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInfo, _ dto.AudioRequest) (io.Reader, error) {
 	pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedEndpoint)
 	pinned, ok := pinnedValue.(pluginruntime.PinnedEndpoint)
 	var decodedValue any
@@ -229,19 +217,7 @@ func (a *AudioAdaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.Rel
 	if descriptor.ResponseType != "" && descriptor.ResponseType != "json" && descriptor.ResponseType != "pcm" && descriptor.ResponseType != "pcm_batch" && descriptor.ResponseType != "pcm_stream" && descriptor.ResponseType != "audio_stream" && descriptor.ResponseType != "sse" {
 		return nil, fmt.Errorf("plugin returned unsupported speech response type")
 	}
-	if a.plugin.Meta.Key == relaycommon.BreezePluginKey {
-		fields, ok := descriptor.Body.(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("BreezeTTS speech body must be an object")
-		}
-		field := "input"
-		if descriptor.BodyEncoding == "form" || descriptor.BodyEncoding == "multipart" {
-			field = "text"
-		}
-		if fields[field] != audioRequest.Input {
-			return nil, fmt.Errorf("BreezeTTS upstream text must match the billed input")
-		}
-	}
+
 	if descriptor.BodyEncoding == "form" || descriptor.BodyEncoding == "multipart" {
 		fields, ok := descriptor.Body.(map[string]any)
 		if !ok {
@@ -260,11 +236,11 @@ func (a *AudioAdaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.Rel
 			return strings.NewReader(form.Encode()), nil
 		}
 
-		if len(descriptor.ReferenceAudio) > base64.StdEncoding.EncodedLen(relaycommon.BreezeMaxReferenceBytes) {
+		if len(descriptor.ReferenceAudio) > base64.StdEncoding.EncodedLen(maxPluginReferenceAudioBytes) {
 			return nil, fmt.Errorf("reference audio exceeds 10 MiB")
 		}
 		audio, err := base64.StdEncoding.DecodeString(descriptor.ReferenceAudio)
-		if err != nil || len(audio) == 0 || len(audio) > relaycommon.BreezeMaxReferenceBytes {
+		if err != nil || len(audio) == 0 || len(audio) > maxPluginReferenceAudioBytes {
 			return nil, fmt.Errorf("invalid reference audio")
 		}
 		ext := strings.ToLower(filepath.Ext(descriptor.ReferenceFilename))
@@ -405,14 +381,7 @@ func (a *AudioAdaptor) DoResponse(c *gin.Context, resp *http.Response, info *rel
 		}
 		var first [2]byte
 		if streamPCM || contentType == "audio/pcm" {
-			pcmHeaders := resp.Header
-			if streamAudio && a.plugin.Meta.Key == relaycommon.BreezePluginKey && pcmHeaders.Get("X-Sample-Format") == "" {
-				// The cpp OpenAI encoder emits s16le but only its native form
-				// endpoint sends X-Sample-Format. Keep other PCM checks strict.
-				pcmHeaders = pcmHeaders.Clone()
-				pcmHeaders.Set("X-Sample-Format", "s16le")
-			}
-			if _, err := pluginPCMResponse(pcmHeaders, first[:], "pcm"); err != nil {
+			if _, err := pluginPCMResponse(resp.Header, first[:], "pcm"); err != nil {
 				return nil, pluginAudioResponseError(err)
 			}
 			contentType = "audio/pcm"

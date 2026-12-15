@@ -228,11 +228,11 @@ func TestAlibabaTTSNativeFailuresRefundAndEnforceVoiceAccess(t *testing.T) {
 			require.EventuallyWithT(t, func(collect *assert.CollectT) {
 				quota, err := model.GetUserQuota(user.Id, false)
 				if assert.NoError(collect, err) {
-					assert.Equal(t, 1_000_000, quota)
+					assert.Equal(collect, 1_000_000, quota)
 				}
 				var current model.Token
 				if assert.NoError(collect, model.DB.First(&current, token.Id).Error) {
-					assert.Equal(t, 1_000_000, current.RemainQuota)
+					assert.Equal(collect, 1_000_000, current.RemainQuota)
 				}
 			}, 5*time.Second, 10*time.Millisecond, "failed speech requests refund the wallet and finite token asynchronously")
 		})

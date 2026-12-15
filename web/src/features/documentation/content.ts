@@ -27,7 +27,6 @@ import {
   type DocSection,
 } from './sections'
 import anthropicEn from './starter/en/anthropic.md?raw'
-import breezeEn from './starter/en/breeze.md?raw'
 import dashscopeAsyncEn from './starter/en/dashscope-async.md?raw'
 import dashscopeSpeechEn from './starter/en/dashscope-speech.md?raw'
 import dashscopeEn from './starter/en/dashscope.md?raw'
@@ -44,7 +43,6 @@ import openaiEn from './starter/en/openai.md?raw'
 import quickStartEn from './starter/en/quick-start.md?raw'
 import troubleshootingEn from './starter/en/troubleshooting.md?raw'
 import anthropicZh from './starter/zh/anthropic.md?raw'
-import breezeZh from './starter/zh/breeze.md?raw'
 import dashscopeAsyncZh from './starter/zh/dashscope-async.md?raw'
 import dashscopeSpeechZh from './starter/zh/dashscope-speech.md?raw'
 import dashscopeZh from './starter/zh/dashscope.md?raw'
@@ -76,7 +74,6 @@ const starter = new Map<string, readonly [string, string]>([
   ['dashscope', [dashscopeEn, dashscopeZh]],
   ['dashscope-async', [dashscopeAsyncEn, dashscopeAsyncZh]],
   ['dashscope-speech', [dashscopeSpeechEn, dashscopeSpeechZh]],
-  ['breeze', [breezeEn, breezeZh]],
   ['deepseek', [deepseekEn, deepseekZh]],
   ['troubleshooting', [troubleshootingEn, troubleshootingZh]],
 ])

@@ -36,8 +36,36 @@ import {
 import { api } from '@/lib/api'
 import { STATUS_QUERY_KEY, type StatusData } from '@/lib/status-query'
 
-import { documentationQuery, documentationSectionsQuery } from '../content'
+import {
+  documentationQuery,
+  documentationSectionsQuery,
+  getDefaultDocumentation,
+} from '../content'
 import { Documentation } from '../index'
+import { defaultDocSections } from '../sections'
+
+test.each(['en', 'zh'])(
+  'the %s quick start links only to published guides and retains both speech APIs',
+  (language) => {
+    const guide = getDefaultDocumentation('quick-start', language)
+    const published = defaultDocSections.map(({ id }) => id)
+    const links = Array.from(
+      guide.matchAll(/\]\(\/docs\/([\w-]+)\)/g),
+      (m) => m[1]
+    )
+    expect(links).toContain('openai-speech')
+    for (const id of links) {
+      expect(published).toContain(id)
+      expect(getDefaultDocumentation(id, language)).not.toBe('')
+    }
+    expect(getDefaultDocumentation('openai-speech', language)).toContain(
+      '/v1/audio/speech'
+    )
+    expect(getDefaultDocumentation('dashscope-speech', language)).toContain(
+      '/api/v1/services/audio/tts/SpeechSynthesizer'
+    )
+  }
+)
 
 test.each([
   ['', '/v1/chat/completions'],

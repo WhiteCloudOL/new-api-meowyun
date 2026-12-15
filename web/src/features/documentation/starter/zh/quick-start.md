@@ -16,7 +16,7 @@
 | 文本对话、视觉理解、工具调用 | `POST /v1/chat/completions`                                    | [OpenAI Chat Completions](/docs/openai)                                |
 | Responses 对话               | `POST /v1/responses`                                           | [Responses](/docs/openai-responses)                                    |
 | 生成和编辑图片               | `POST /v1/images/generations`、`POST /v1/images/edits`         | [生成图片](/docs/openai-images) · [编辑图片](/docs/openai-image-edits) |
-| 语音合成                     | `POST /v1/audio/speech`                                        | [语音合成](/docs/openai-speech) · [BreezeTTS 原生表单](/docs/breeze)   |
+| 语音合成                     | `POST /v1/audio/speech`                                        | [语音合成](/docs/openai-speech)                                        |
 | 音频转写和翻译               | `POST /v1/audio/transcriptions`、`POST /v1/audio/translations` | [音频输入](/docs/openai-audio-input)                                   |
 | 模型查询与文本向量           | `GET /v1/models`、`POST /v1/embeddings`                        | [模型和向量](/docs/openai-models)                                      |
 | 视频异步生成                 | `POST /v1/videos`、`GET /v1/videos/{id}`                       | [视频生成](/docs/openai-videos)                                        |

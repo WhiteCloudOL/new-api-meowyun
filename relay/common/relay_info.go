@@ -25,12 +25,6 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const (
-	BreezeSpeechModel       = "breeze-tts-2"
-	BreezePluginKey         = "breeze-tts"
-	BreezeMaxReferenceBytes = 10 << 20
-)
-
 type ThinkingContentInfo struct {
 	IsFirstThinkingContent  bool
 	SendLastThinkingContent bool

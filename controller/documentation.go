@@ -25,7 +25,7 @@ var defaultDocumentationSections = []string{
 	"quick-start", "openai", "openai-responses", "openai-images", "openai-image-edits",
 	"openai-speech", "openai-models", "openai-audio-input", "openai-videos",
 	"anthropic", "gemini", "dashscope", "dashscope-async",
-	"dashscope-speech", "breeze", "deepseek", "troubleshooting",
+	"dashscope-speech", "deepseek", "troubleshooting",
 }
 
 func validDocumentationSlug(id string) bool {

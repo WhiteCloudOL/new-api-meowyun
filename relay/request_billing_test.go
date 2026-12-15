@@ -53,8 +53,8 @@ func TestCharacterSpeechReservesActualInput(t *testing.T) {
 	constant.CountToken = false
 	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"qwen3-tts-flash":2}`))
 	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
-		"billing_setting.billing_mode":    `{"cosyvoice-v3-flash":"tiered_expr","breeze-tts-2":"tiered_expr"}`,
-		"billing_setting.billing_expr":    `{"cosyvoice-v3-flash":"tier(\"characters\", p * 4)","breeze-tts-2":"tier(\"characters\", p * 4)"}`,
+		"billing_setting.billing_mode":    `{"cosyvoice-v3-flash":"tiered_expr"}`,
+		"billing_setting.billing_expr":    `{"cosyvoice-v3-flash":"tier(\"characters\", p * 4)"}`,
 		"group_ratio_setting.group_ratio": `{"default":1}`,
 	}))
 	// A discounted optional estimate must not admit underfunded known input.
@@ -68,7 +68,6 @@ func TestCharacterSpeechReservesActualInput(t *testing.T) {
 		{"Unicode characters not bytes or tokens", "cosyvoice-v3-flash", "你好🌟", 3, false},
 		{"long input is not capped at 100", "cosyvoice-v3-flash", strings.Repeat("你", 200), 200, false},
 		{"legacy character pricing", "qwen3-tts-flash", "你好🌟", 3, false},
-		{"BreezeTTS weights Han characters twice", relaycommon.BreezeSpeechModel, "你A🌟", 4, false},
 		{"expression insufficient balance", "cosyvoice-v3-flash", "hello", 5, true},
 		{"legacy insufficient balance", "qwen3-tts-flash", "hello", 5, true},
 	} {
@@ -137,7 +136,7 @@ func TestTieredZeroBalanceAdmission(t *testing.T) {
 			modelName, path, format := "zero-price-fixture", "/v1/chat/completions", types.RelayFormatOpenAI
 			var request dto.Request = &dto.GeneralOpenAIRequest{Model: modelName}
 			if tc.speech {
-				modelName, path, format = relaycommon.BreezeSpeechModel, "/v1/audio/speech", types.RelayFormatOpenAIAudio
+				modelName, path, format = "cosyvoice-v3-flash", "/v1/audio/speech", types.RelayFormatOpenAIAudio
 				request = &dto.AudioRequest{Model: modelName, Input: "你A🌟"}
 			} else if tc.image {
 				path, format = "/v1/images/generations", types.RelayFormatOpenAIImage
@@ -146,7 +145,7 @@ func TestTieredZeroBalanceAdmission(t *testing.T) {
 			expr, err := common.Marshal(map[string]string{modelName: tc.expr})
 			require.NoError(t, err)
 			require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
-				"billing_setting.billing_mode":    `{"breeze-tts-2":"tiered_expr","zero-price-fixture":"tiered_expr"}`,
+				"billing_setting.billing_mode":    `{"cosyvoice-v3-flash":"tiered_expr","zero-price-fixture":"tiered_expr"}`,
 				"billing_setting.billing_expr":    string(expr),
 				"group_ratio_setting.group_ratio": `{"default":1,"retry":2}`,
 			}))

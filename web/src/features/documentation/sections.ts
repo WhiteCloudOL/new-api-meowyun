@@ -39,7 +39,6 @@ const defaults = [
   ['dashscope', 'DashScope native API', ''],
   ['dashscope-async', 'Asynchronous image jobs', 'dashscope'],
   ['dashscope-speech', 'Native speech synthesis', 'dashscope'],
-  ['breeze', 'BreezeTTS native form', ''],
   ['deepseek', 'DeepSeek web tools', ''],
   ['troubleshooting', 'Troubleshooting', ''],
 ] as const
